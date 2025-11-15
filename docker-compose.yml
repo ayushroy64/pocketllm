@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+
+  # --- 1. Ollama Service (The Local LLM Engine) ---
+  ollama:
+    image: ollama/ollama
+    container_name: pocketllm_ollama
+    # Ollama needs access to the host machine for better performance (optional, but good practice)
+    # If running on Linux/macOS, you might use volumes for model persistence.
+    # On Windows/Docker Desktop, this is usually fine.
+    ports:
+      - "11434:11434" # Default Ollama API port
+    networks:
+      - pocketllm-network
+    # Pulls a small default model (like 'llama2' or 'mistral') upon startup.
+    # This ensures a model is ready when the FastAPI connects.
+    command: >
+      /bin/sh -c "ollama pull llama2 && ollama serve"
+
+  # --- 2. FastAPI Backend Service ---
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pocketllm_backend
+    environment:
+      # FastAPI needs to know where the Ollama service is (via the network name)
+      OLLAMA_API_BASE_URL: "http://ollama:11434"
+      REDIS_HOST: redis
+    volumes:
+      - ./backend:/app
+      - pocketllm_db:/app/pocketllm.db
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+      - ollama # Depend on Ollama so it starts first
+    networks:
+      - pocketllm-network
+
+  # --- 3. React Frontend Service ---
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pocketllm_frontend
+    ports:
+      - "3000:80"
+    networks:
+      - pocketllm-network
+
+  # --- 4. Redis Caching Service ---
+  redis:
+    image: redis:6.2-alpine
+    container_name: pocketllm_redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - pocketllm-network
+
+# Docker Volumes for persistent data
+volumes:
+  pocketllm_db:
+  redis_data:
+
+# Network for internal communication between services
+networks:
+  pocketllm-network:
+    driver: bridge

@@ -1,0 +1,13 @@
+# --- Python ---
+__pycache__/
+venv/
+.venv/
+*.db
+*.sqlite3
+# --- Node.js ---
+node_modules/
+build/
+# --- IDE/OS Files ---
+.vscode/
+.idea/
+.DS_Store
